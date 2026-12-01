@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { unblockStaffLogin } from "@/lib/staff-login-block";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireAuth } from "@/lib/auth-api";
 import { createClient } from "@/lib/supabase/server";
@@ -77,6 +78,14 @@ export async function POST(req: NextRequest) {
     const { data: existing } = await admin.from("profiles").select("id").eq("id", user.id).maybeSingle();
 
     if (existing) {
+      // Was deactivated before: the login may still be blocked.
+      const unblockErr = await unblockStaffLogin(admin, user.id);
+      if (unblockErr) {
+        return NextResponse.json(
+          { error: `Invite sent but the login is still blocked: ${unblockErr}` },
+          { status: 500 }
+        );
+      }
       const { error: uErr } = await admin
         .from("profiles")
         .update({

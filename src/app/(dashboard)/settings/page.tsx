@@ -452,39 +452,46 @@ function TeamTab() {
     void loadTeam();
   }, [loadTeam]);
 
+  /**
+   * Vai pela rota de admin: o update direto em `profiles` é filtrado pelo RLS e
+   * volta sem erro com zero linhas, e a tela dizia "User deactivated" sem gravar.
+   */
+  const patchMember = async (memberId: string, updates: Partial<Pick<Profile, "role" | "is_active">>) => {
+    const res = await fetch(`/api/admin/team/user/${memberId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    });
+    const body = (await res.json().catch(() => ({}))) as { error?: string; login?: string };
+    if (!res.ok) throw new Error(body.error ?? "Failed to update user");
+    return body;
+  };
+
   const handleRoleChange = async (memberId: string, newRole: Profile["role"]) => {
-    const supabase = getSupabase();
     try {
-      const { error } = await supabase
-        .from("profiles")
-        .update({ role: newRole })
-        .eq("id", memberId);
-      if (error) throw error;
-      setMembers((prev) =>
-        prev.map((m) => (m.id === memberId ? { ...m, role: newRole } : m))
-      );
+      await patchMember(memberId, { role: newRole });
       toast.success("Role updated");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update role");
     }
+    await loadTeam();
   };
 
   const handleToggleActive = async (member: Profile) => {
-    const supabase = getSupabase();
     const newActive = !profileIsActive(member);
     try {
-      const { error } = await supabase
-        .from("profiles")
-        .update({ is_active: newActive })
-        .eq("id", member.id);
-      if (error) throw error;
-      setMembers((prev) =>
-        prev.map((m) => (m.id === member.id ? { ...m, is_active: newActive } : m))
+      const { login } = await patchMember(member.id, { is_active: newActive });
+      toast.success(
+        newActive
+          ? "User activated"
+          : login === "kept_for_portal"
+            ? "User deactivated. Their portal login still works."
+            : "User deactivated and login blocked",
       );
-      toast.success(newActive ? "User activated" : "User deactivated");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update user");
     }
+    await loadTeam();
   };
 
   const handlePermissionsSaved = (memberId: string, overrides: UserPermissionOverride | null) => {

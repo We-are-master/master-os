@@ -11,6 +11,7 @@
  * somar isso no navegador seria uma tela que trava.
  */
 
+import { requireStaffPage } from "@/lib/staff-page";
 import { PageHeader } from "@/components/layout/page-header";
 import { createServiceClient } from "@/lib/supabase/service";
 import { contarSegmentos } from "@/lib/marketing/segments";
@@ -72,6 +73,7 @@ function saude(e: EstatDeCampanha): { rotulo: string; cor: string; nota: string 
 }
 
 export default async function MarketingPage() {
+  await requireStaffPage();
   const sb = createServiceClient();
 
   /**

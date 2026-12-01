@@ -4,6 +4,7 @@
  * preços vêm da tabela do OS (/price-list), a mesma que o site lê, só para leitura aqui.
  */
 
+import { requireStaffPage } from "@/lib/staff-page";
 import { createServiceClient } from "@/lib/supabase/service";
 import { lerAjustes } from "@/lib/harvey-wa/ajustes";
 import { lerPapeis } from "@/lib/responsavel-operacao";
@@ -18,6 +19,7 @@ import { AgenteHarvey, type Catalogo } from "./agente-harvey";
 export const dynamic = "force-dynamic";
 
 export default async function HarveyAgentPage() {
+  await requireStaffPage();
   const sb = createServiceClient();
   const [cliente, parceiro, { data: pausa }, catalogo, ajustes, papeis, autonomia, { data: regrasSalvas }] = await Promise.all([
     lerEdicoes(sb, "cliente").catch(() => ({})),

@@ -5,12 +5,14 @@
  * Workspace e o ticket destrava. O interruptor pausa o Harvey inteiro.
  */
 
+import { requireStaffPage } from "@/lib/staff-page";
 import { createServiceClient } from "@/lib/supabase/service";
 import { ControleHarvey, type ConversaDaTela } from "./controle-harvey";
 
 export const dynamic = "force-dynamic";
 
 export default async function HarveyWhatsappPage() {
+  await requireStaffPage();
   const sb = createServiceClient();
   const desde = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const [{ data: conversas }, { data: pausa }] = await Promise.all([
