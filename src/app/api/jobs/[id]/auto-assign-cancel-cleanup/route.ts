@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth-api";
 import { createClient } from "@/lib/supabase/server";
 import { runOfficeCancelAutoAssignCleanup } from "@/lib/office-cancel-auto-assign-cleanup";
 
@@ -17,13 +18,9 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "Missing job id." }, { status: 400 });
   }
 
+  const auth = await requireAuth();
+  if (auth instanceof NextResponse) return auth;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
-  }
 
   try {
     await runOfficeCancelAutoAssignCleanup(supabase, id.trim());

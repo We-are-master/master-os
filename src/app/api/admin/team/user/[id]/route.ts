@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireAuth, isValidUUID } from "@/lib/auth-api";
 import { createClient } from "@/lib/supabase/server";
+import { blockStaffLogin, unblockStaffLogin } from "@/lib/staff-login-block";
 import { sanitizePermissionOverrides } from "@/types/admin-config";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,10 @@ export async function PATCH(
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  if (body.is_active === false && id === gate.userId) {
+    return NextResponse.json({ error: "You cannot deactivate your own account" }, { status: 400 });
   }
 
   const admin = createServiceClient();
@@ -143,15 +148,41 @@ export async function PATCH(
     updates.must_change_password = true;
   }
 
-  if (Object.keys(updates).length > 0) {
-    updates.updated_at = new Date().toISOString();
-    const { error } = await admin.from("profiles").update(updates).eq("id", id);
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+  // Reactivating: open the login first, so an "active" account can always sign in.
+  if (body.is_active === true) {
+    const unblockErr = await unblockStaffLogin(admin, id);
+    if (unblockErr) {
+      return NextResponse.json({ error: `Failed to reopen the login: ${unblockErr}` }, { status: 500 });
     }
   }
 
+  if (Object.keys(updates).length > 0) {
+    updates.updated_at = new Date().toISOString();
+    const { data: saved, error } = await admin.from("profiles").update(updates).eq("id", id).select("id");
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    // An update that matches no row is not an error for PostgREST: never report it as saved.
+    if (!saved?.length) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+  }
+
+  // Deactivating: the profile closes the OS first, then the login.
+  if (body.is_active === false) return closeLogin(admin, id);
+
   return NextResponse.json({ success: true });
+}
+
+async function closeLogin(admin: ReturnType<typeof createServiceClient>, id: string) {
+  const result = await blockStaffLogin(admin, id);
+  if (!result.ok) {
+    return NextResponse.json(
+      { error: `OS access is off, but the login is still open (${result.error}). Try again.` },
+      { status: 500 },
+    );
+  }
+  return NextResponse.json({ success: true, login: result.login });
 }
 
 /**
@@ -179,17 +210,21 @@ export async function DELETE(
   }
 
   const admin = createServiceClient();
-  const { error } = await admin
+  const { data: saved, error } = await admin
     .from("profiles")
     .update({
       is_active: false,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", id);
+    .eq("id", id)
+    .select("id");
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+  if (!saved?.length) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
 
-  return NextResponse.json({ success: true });
+  return closeLogin(admin, id);
 }

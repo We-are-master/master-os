@@ -4,6 +4,7 @@
  * números e edita o que ele sabe e decide.
  */
 
+import { requireStaffPage } from "@/lib/staff-page";
 import Link from "next/link";
 import { SettingsTabsBar } from "@/components/settings/settings-tabs-bar";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -51,6 +52,7 @@ async function RulesView() {
 }
 
 export default async function AgentsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  await requireStaffPage();
   const view = (await searchParams).view === "rules" ? "rules" : "agents";
   if (view === "rules") {
     return (
