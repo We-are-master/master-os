@@ -800,6 +800,22 @@ export async function encerrarTicketPerdido(id: number, texto: string): Promise<
   }
 }
 
+/** "Stop promotions": resolve o ticket da conversa com a tag `marketing-stop` (Solved pede "What Happened"). */
+export async function encerrarTicketDeSaida(id: number, texto: string): Promise<boolean> {
+  try {
+    await zendeskApi(`tickets/${id}.json`, {
+      method: "PUT",
+      body: { ticket: { status: "solved", custom_fields: [{ id: 5872761703199, value: "res_cancelled" }, { id: Number(process.env.ZENDESK_WHAT_HAPPENED_FIELD_ID?.trim() || "5687150349343"), value: "other" }, { id: Number(process.env.ZENDESK_CLOSING_SUMMARY_FIELD_ID?.trim() || "6417950403231"), value: "Opted out of promotions on WhatsApp (closed by Harvey)." }], comment: { body: texto, public: false } } },
+    });
+    // PUT em tags.json soma às que já existem.
+    await zendeskApi(`tickets/${id}/tags.json`, { method: "PUT", body: { tags: ["marketing-stop", "harvey_wa"] } });
+    const t = await zendeskApi<{ ticket?: { status?: string } }>(`tickets/${id}.json`);
+    return t.ticket?.status === "solved" || t.ticket?.status === "closed";
+  } catch {
+    return false;
+  }
+}
+
 export async function encerrarLeadPerdido(telefone: string, texto: string): Promise<string> {
   if (!isZendeskConfigured()) return "";
   const { editavel } = await ticketDeTrabalho(telefone);

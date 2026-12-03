@@ -34,7 +34,7 @@ import { comAudiosTranscritos } from "./audio";
 import { contextoDoWelcome, welcomeDoTelefone } from "./welcome-lead";
 import { perguntarAoParceiro, reservasDoCliente, situacaoDoParceiro, statusDasCotacoes } from "./contas";
 import { salvarDocumento, TIPOS_DE_DOC, type TipoDeDoc } from "./documento";
-import { anotarContextoDoEnvio, anotarPagamentoNaConversa, assuntoPadraoNaConversa, classificarNoZendesk, cotacaoPedidaNoTicket, encerrarLeadPerdido, ticketParaAprovacao, grupoDaConversa, juntarTicketsDaConversa, marcarReplyStatusNaConversa, notaInternaNaConversa, notaNoTicketDeTrabalho, ticketDeTrabalho, ticketParaCotacao, ticketParaEtapa, ticketParaOperacao, ticketDoProprioCliente, ticketPeloTelefone, type DadosDoCliente } from "./zendesk-wa";
+import { anotarContextoDoEnvio, anotarPagamentoNaConversa, assuntoPadraoNaConversa, classificarNoZendesk, cotacaoPedidaNoTicket, encerrarLeadPerdido, ticketParaAprovacao, grupoDaConversa, juntarTicketsDaConversa, marcarReplyStatusNaConversa, notaInternaNaConversa, notaNoTicketDeTrabalho, ticketDeTrabalho, ticketParaCotacao, ticketParaEtapa, ticketParaOperacao, ticketDoProprioCliente, ticketPeloTelefone, encerrarTicketDeSaida, type DadosDoCliente } from "./zendesk-wa";
 import { mandarEventoWhatsApp } from "@/lib/meta/eventos-whatsapp";
 import { textoDePagamentoRecebido, tipoDoServico, type TipoDeServico } from "./confirmacao-no-whatsapp";
 import { parseLeadBrief } from "@/lib/agent/sales/lead-brief";
@@ -47,6 +47,8 @@ import { devolvidaEm, ehDaEquipe, equipeDonaDaConversa, horasDaEquipeDona, MARCA
 import { baixarMidia, devolverAoHarvey, digitando, ehDoHarvey, ehOHarveyNoNomeDele, enviarTexto, historico, INTEGRACAO_HARVEY, vozDaConversa, passarParaEquipe, seguirFluxoPadrao, telefoneDoUsuario, usuarioDaConversa, type MensagemSc } from "./sunshine";
 import { destinoDaResposta } from "./turno";
 import { fecharLeadPerdido, marcarLostNoCrm, naoQuerMais, recusaDaOferta } from "./lead-perdido";
+import { pediuParaSair, sairDasPromocoes } from "./pedido-de-saida";
+import { tirarDaLista } from "@/lib/marketing/campanha";
 import { telefoneE164 } from "./primeiro-contato";
 import { processosV2Ligado } from "@/lib/processo/conta";
 import { registrarCanalAtivo } from "@/lib/processo/canal-ativo";
@@ -315,6 +317,31 @@ async function primeiraRespostaAoTemplate(conversationId: string, telefone: stri
   return msgs.filter((m) => m.author.type === "user" && new Date(m.received).getTime() >= enviado).length <= 1;
 }
 
+/** "Stop promotions" / STOP: fora de toda campanha, conversa com a equipe e ticket resolvido (ver pedido-de-saida.ts). */
+async function sairDasPromocoesNaConversa(conversationId: string, telefone: string, frase: string): Promise<string> {
+  const sb = createServiceClient();
+  return sairDasPromocoes(
+    { conversationId, telefone, frase },
+    {
+      tirarDaLista: (tel) => tirarDaLista({ phone: tel.replace(/\D/g, "") }, `harvey_wa_${conversationId}`),
+      passarParaEquipe,
+      marcarEstadoEquipe: async (id, motivo) => {
+        await sb.from("harvey_wa_conversas").update({ estado: "equipe", passou_em: new Date().toISOString(), motivo_passagem: motivo }).eq("conversation_id", id);
+      },
+      resolverTicketDaConversa: async (tel, nota) => {
+        // Saindo do Harvey o ticket leva uns segundos para deixar de ser "AI agent".
+        for (let i = 0; i < 6; i++) {
+          await new Promise((r) => setTimeout(r, 4000));
+          const id = await ticketPeloTelefone(tel);
+          if (!id) continue;
+          if (await encerrarTicketDeSaida(id, nota)) return `conversa #${id} solved`;
+        }
+        return "conversa: ticket não fechou";
+      },
+    },
+  );
+}
+
 async function fecharComoPerdido(conversationId: string, telefone: string, frase: string, botao: boolean): Promise<string> {
   const sb = createServiceClient();
   return fecharLeadPerdido(
@@ -404,10 +431,15 @@ async function depoisDaMensagem(evento: EventoSc): Promise<void> {
     // da conversa; com o Harvey (ticket "AI agent", só leitura), vira o lugar de trabalho.
     const telefone = (est?.phone as string | null) ?? (msg.author.userId ? await telefoneDoUsuario(msg.author.userId).catch(() => null) : null);
     await juntarTicketAnterior(telefone, est?.estado === "equipe").catch((e) => console.error("[harvey-wa] juntar ticket:", e));
-    await anotarBotao(msg, conversa.id).catch((e) => console.error("[harvey-wa] botão:", e));
+    // "Stop promotions" / STOP (dono, 03/12/2026): fora de toda campanha e ticket resolvido, sem passar pelo lead perdido.
+    const saida = est?.tipo !== "parceiro" ? pediuParaSair(msg.content) : null;
+    if (saida && telefone) {
+      console.log("[harvey-wa] pedido de saída:", await sairDasPromocoesNaConversa(conversa.id, telefone, saida).catch((e) => String(e)));
+    }
+    if (!saida) await anotarBotao(msg, conversa.id).catch((e) => console.error("[harvey-wa] botão:", e));
     // "No longer needed" digitado (dono, 18/11/2026): fecha igual ao botão. Parceiro e cliente com job em andamento ficam de fora.
     const texto = msg.content.type === "text" ? msg.content.text : null;
-    const recusa = !msg.content.payload && telefone && est?.tipo !== "parceiro" && (naoQuerMais(texto) || (recusaDaOferta(texto) && (await primeiraRespostaAoTemplate(conversa.id, telefone).catch(() => false))));
+    const recusa = !saida && !msg.content.payload && telefone && est?.tipo !== "parceiro" && (naoQuerMais(texto) || (recusaDaOferta(texto) && (await primeiraRespostaAoTemplate(conversa.id, telefone).catch(() => false))));
     if (recusa && telefone) {
       const comJob = await jobPeloTelefone(createServiceClient(), telefone).catch(() => null);
       if (!comJob) console.log("[harvey-wa] lead perdido (texto):", await fecharComoPerdido(conversa.id, telefone, msg.content.text!.trim(), false).catch((e) => String(e)));
@@ -495,6 +527,8 @@ async function processarMensagem(evento: EventoSc, refeito = false): Promise<str
     return "ignorado: equipe já com a conversa";
   }
   if (!conversa?.id || !msg || msg.author.type !== "user") return "ignorado: não é do cliente";
+  // "Stop promotions" / STOP: o Harvey não responde; depoisDaMensagem tira da lista e resolve o ticket.
+  if ((!msg.source?.type || msg.source.type === "whatsapp") && pediuParaSair(msg.content)) return "ignorado: pedido de saída";
   if (conversa.activeSwitchboardIntegration?.name && conversa.activeSwitchboardIntegration.name !== INTEGRACAO_HARVEY) {
     // Conversa que nasceu do NOSSO template (lead do Checkatrade) cai com a equipe no
     // Zendesk, e o Harvey nunca respondia (Kit Bransby, 07/10/2026). Se nenhuma pessoa
