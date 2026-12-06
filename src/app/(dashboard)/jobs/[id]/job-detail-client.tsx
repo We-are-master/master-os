@@ -1604,7 +1604,12 @@ export function JobDetailClient({ initialBundle, jobId }: JobDetailClientProps =
   const [partnerAssignRateType, setPartnerAssignRateType] = useState<"fixed" | "hourly">("fixed");
   const [partnerAssignServiceId, setPartnerAssignServiceId] = useState("");
   const [partnerAssignPresetId, setPartnerAssignPresetId] = useState("");
-  const partnerAssignApplyResolvedRef = useRef(false);
+  /**
+   * true = reaplica a tabela inteira (troca de serviço/band).
+   * "partner" = só a taxa do parceiro, e só se ele tiver preço próprio:
+   * escolher o parceiro nunca mexe na taxa do cliente nem nas horas do job.
+   */
+  const partnerAssignApplyResolvedRef = useRef<boolean | "partner">(false);
   const partnerAssignEmptyFillKeyRef = useRef<string | null>(null);
   const [partnerAssignFixedCost, setPartnerAssignFixedCost] = useState("");
   const [partnerAssignFixedClientPrice, setPartnerAssignFixedClientPrice] = useState("");
@@ -3241,6 +3246,14 @@ export function JobDetailClient({ initialBundle, jobId }: JobDetailClientProps =
   useEffect(() => {
     if (!partnerModalOpen || partnerAssignRateType !== "hourly") return;
     if (!partnerAssignApplyResolvedRef.current || !partnerAssignResolvedPricing) return;
+    if (partnerAssignApplyResolvedRef.current === "partner") {
+      const p = partnerAssignResolvedPricing.partner;
+      if (p.hourly_partner_rate_source === "custom" && p.hourly_partner_rate != null && p.hourly_partner_rate > 0) {
+        setPartnerAssignPartnerHourlyRate(String(p.hourly_partner_rate));
+      }
+      partnerAssignApplyResolvedRef.current = false;
+      return;
+    }
     const client = partnerAssignResolvedPricing.client.hourly_rate;
     const partner = partnerAssignResolvedPricing.partner.hourly_partner_rate;
     const hours = partnerAssignResolvedPricing.client.default_hours;
@@ -11834,7 +11847,7 @@ export function JobDetailClient({ initialBundle, jobId }: JobDetailClientProps =
                             setSelectedPartnerId(p.id);
                             setPartnerPickerOpen(false);
                             if (partnerAssignRateType === "hourly") {
-                              partnerAssignApplyResolvedRef.current = true;
+                              partnerAssignApplyResolvedRef.current = "partner";
                             }
                             queueMicrotask(() => partnerCostSectionRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
                           }}
