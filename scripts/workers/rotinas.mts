@@ -24,6 +24,15 @@
  *   harvey-rede               (sem janela; só nota interna)    a cada 10 min
  *   espelho-zendesk           (sem janela; status, dono, cobrança, leads do CRM) a cada 10 min
  *
+ * Vindas do n8n da nuvem em 07/12/2026 (o n8n saiu do ar para cortar custo). O script
+ * só chama a rota do OS (scripts/workers/chamar-rota.mts); a regra continua na rota:
+ *   card-retry                cartão recusado, nova tentativa   de hora em hora
+ *   remedial-sweep            retrabalho vencido volta à equipe de hora em hora
+ *   reserva-abandonada        e-mails de retomada do site       a cada 10 min
+ *   alertas-automacao         e-mail de alertas (se houver)     8h
+ *   fatura-vencida            lembrete de fatura vencida        9h
+ *   payday-check              conferência antes do payday       quinta 9h
+ *
  * Para mudar um horário, é aqui. Para desligar uma rotina sem deploy, é a
  * variável WORKERS_DESLIGAR (ver agendador.mts).
  */
@@ -175,6 +184,61 @@ export const ROTINAS: Rotina[] = [
     args: ["--aplicar"],
     runtime: "tsx",
     limiteMinutos: 6,
+  },
+  // As seis abaixo moravam no n8n da nuvem (07/12/2026). Mesmos horários de lá, em Londres.
+  {
+    nome: "card-retry",
+    rotulo: "n8n.card-retry",
+    agenda: { tipo: "intervalo", minutos: 60 },
+    script: "scripts/workers/chamar-rota.mts",
+    args: ["--rota=/api/internal/payments/card-retry", "--metodo=POST"],
+    runtime: "tsx",
+    limiteMinutos: 5,
+  },
+  {
+    nome: "remedial-sweep",
+    rotulo: "n8n.remedial-sweep",
+    agenda: { tipo: "intervalo", minutos: 60 },
+    script: "scripts/workers/chamar-rota.mts",
+    args: ["--rota=/api/internal/jobs/remedial-sweep", "--metodo=POST"],
+    runtime: "tsx",
+    limiteMinutos: 5,
+  },
+  {
+    nome: "reserva-abandonada",
+    rotulo: "n8n.reserva-abandonada",
+    agenda: { tipo: "intervalo", minutos: 10 },
+    script: "scripts/workers/chamar-rota.mts",
+    args: ["--rota=/api/cron/reserva-abandonada", "--metodo=GET"],
+    runtime: "tsx",
+    limiteMinutos: 5,
+  },
+  {
+    nome: "alertas-automacao",
+    rotulo: "n8n.alerts-automation",
+    agenda: { tipo: "diario", horarios: ["08:00"] },
+    script: "scripts/workers/chamar-rota.mts",
+    args: ["--rota=/api/internal/alerts/automation", "--metodo=POST"],
+    runtime: "tsx",
+    limiteMinutos: 5,
+  },
+  {
+    nome: "fatura-vencida",
+    rotulo: "n8n.overdue-reminders",
+    agenda: { tipo: "diario", horarios: ["09:00"] },
+    script: "scripts/workers/chamar-rota.mts",
+    args: ["--rota=/api/internal/invoices/overdue-reminders", "--metodo=POST"],
+    runtime: "tsx",
+    limiteMinutos: 5,
+  },
+  {
+    nome: "payday-check",
+    rotulo: "n8n.payday-check",
+    agenda: { tipo: "diario", horarios: ["09:00"], diasDaSemana: [4] },
+    script: "scripts/workers/chamar-rota.mts",
+    args: ["--rota=/api/internal/self-bills/payday-check", "--metodo=GET"],
+    runtime: "tsx",
+    limiteMinutos: 5,
   },
   {
     nome: "stefane",

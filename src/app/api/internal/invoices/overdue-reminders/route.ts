@@ -5,12 +5,12 @@
  * Checkatrade, Express) ficam fora (`accounts.overdue_reminders = false`).
  * Fatura que nunca foi enviada ao cliente também fica fora: primeiro o envio, depois a cobrança.
  *
- * Chamado pelo n8n uma vez por dia (manhã de Londres). Auth: x-internal-secret =
+ * Chamado pelo fixfy-workers uma vez por dia (9h de Londres). Auth: x-internal-secret =
  * INTERNAL_SYNC_SECRET. ?dry-run=1 só lista o que mandaria.
  */
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { createServiceClient } from "@/lib/supabase/service";
+import { segredoInternoValido } from "@/lib/internal-secret";
 import { daysOverdue, londonTodayYmd, MAX_DIAS_PARA_COMECAR, nextReminderStage } from "@/lib/invoice-overdue-reminders";
 import { enviarEstagioDeCobranca, faturaJaFoiEnviada, saldoVencidoDaFatura, type FaturaCobravel } from "@/lib/invoice-chase-send";
 
@@ -19,14 +19,8 @@ export const maxDuration = 60;
 
 const ABERTAS = ["pending", "partially_paid", "overdue", "awaiting_payment"];
 
-function autorizado(dado: string | null): boolean {
-  const segredo = process.env.INTERNAL_SYNC_SECRET?.trim();
-  if (!segredo || !dado || dado.length !== segredo.length) return false;
-  return timingSafeEqual(Buffer.from(dado), Buffer.from(segredo));
-}
-
 export async function POST(req: NextRequest) {
-  if (!autorizado(req.headers.get("x-internal-secret"))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!segredoInternoValido(req.headers.get("x-internal-secret"))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const ensaio = req.nextUrl.searchParams.get("dry-run") === "1";
   const admin = createServiceClient();
   const today = londonTodayYmd();

@@ -3,13 +3,13 @@
  * "Card declined" (em final check ou, desde 14/10/2026, em Awaiting Payment) cuja
  * próxima tentativa já venceu (1, 3 e 7 dias, só nas recusas que a bandeira permite).
  * Passou: lança no ledger e o job em Awaiting Payment fecha sozinho. Já pago por outro
- * meio: o chip sai e as tentativas param. Chamado pelo n8n de hora em hora.
+ * meio: o chip sai e as tentativas param. Chamado pelo fixfy-workers de hora em hora.
  *
- * Auth: x-internal-secret = INTERNAL_SYNC_SECRET. ?dry-run=1 só lista.
+ * Auth: x-internal-secret = INTERNAL_SYNC_SECRET ou WORKERS_SECRET. ?dry-run=1 só lista.
  */
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { createServiceClient } from "@/lib/supabase/service";
+import { segredoInternoValido } from "@/lib/internal-secret";
 import { chargeJobBalanceOnSavedCard, CARD_ON_FILE_ON } from "@/lib/stripe-card-charge";
 import { getZendeskTicketId, isZendeskConfigured, zendeskApi } from "@/lib/zendesk";
 import { finalizeJobAfterInvoicePaid } from "@/lib/sync-job-after-invoice-paid";
@@ -18,14 +18,8 @@ import { jobPagoSemAcao, precisaDeAcao } from "@/lib/fila-de-acao";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-function autorizado(dado: string | null): boolean {
-  const segredo = process.env.INTERNAL_SYNC_SECRET?.trim();
-  if (!segredo || !dado || dado.length !== segredo.length) return false;
-  return timingSafeEqual(Buffer.from(dado), Buffer.from(segredo));
-}
-
 export async function POST(req: NextRequest) {
-  if (!autorizado(req.headers.get("x-internal-secret"))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!segredoInternoValido(req.headers.get("x-internal-secret"))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!CARD_ON_FILE_ON()) return NextResponse.json({ ok: true, off: true });
   const ensaio = req.nextUrl.searchParams.get("dry-run") === "1";
 
