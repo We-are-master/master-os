@@ -1,3 +1,7 @@
+> **07/12/2026:** o n8n da nuvem (Railway `pretty-fulfillment`) saiu do ar para cortar custo. As rotinas de
+> `automacao-fases.json` e `reserva-abandonada.json` agora rodam no fixfy-workers (`scripts/workers/rotinas.mts`,
+> via `scripts/workers/chamar-rota.mts`). Os JSON ficam aqui só como histórico.
+
 # n8n · campanha WEEK10
 
 Três workflows, importar em http://localhost:5678 (Workflows → Import from File):
