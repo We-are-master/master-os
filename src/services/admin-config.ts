@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "./base";
 import type { NavGroup, NavItem } from "@/lib/constants";
+import { rotaPausada } from "@/lib/modulos-pausados";
 import type { PermissionKey, PermissionsByRole, RoleKey, UserPermissionOverride } from "@/types/admin-config";
 
 const SETTINGS_NAV_ITEM = {
@@ -249,7 +250,8 @@ function normalizeNavigation(nav: NavGroup[]): NavGroup[] {
     label: g.label === LEGACY_TEAM_GROUP_LABEL ? PEOPLE_GROUP_LABEL : g.label,
     // Leads e CRM viraram uma tela só (11/10/2026): sai o "CRM" de Network e o Leads antigo
     // do site; fica um item Leads em Operations, apontando para /crm.
-    items: g.items.filter((i) => !strip.has(i.href) && i.href !== "/crm" && i.href !== "/website-leads"),
+    // 13/12/2026: CRM e Inbox pausados saem também do menu salvo no banco.
+    items: g.items.filter((i) => !strip.has(i.href) && i.href !== "/crm" && i.href !== "/website-leads" && !rotaPausada(i.href)),
   }));
   // 06/11/2026: o CRM (/leads) substituiu a tela antiga de Leads (/crm) no menu.
   // A rota /crm continua no ar para quem tiver o link.
@@ -314,7 +316,6 @@ const DEFAULT_NAVIGATION: NavGroup[] = [
     items: [
       { label: "Pulse", href: "/", icon: "grid-2x2", permission: "dashboard" },
       { label: "Live View", href: "/schedule", icon: "calendar", permission: "jobs" },
-      { label: "Inbox", href: "/inbox", icon: "message-square", permission: "jobs" },
       // Os agentes de IA (07/10/2026): o Harvey e o que ele sabe, editável.
       { label: "Agents", href: "/agents", icon: "bot", permission: "dashboard" },
     ],
@@ -322,8 +323,6 @@ const DEFAULT_NAVIGATION: NavGroup[] = [
   {
     label: "Operations",
     items: [
-      // CRM (06/11/2026): Pipeline (board de tudo) e Leads (lista).
-      { label: "CRM", href: "/leads", icon: "user-circle", permission: "leads" },
       { label: "Quotes", href: "/quotes", icon: "file-text", permission: "quotes" },
       { label: "Jobs", href: "/jobs", icon: "briefcase", permission: "jobs" },
       { label: "Schedule", href: "/operations/schedule", icon: "calendar-clock", permission: "jobs" },

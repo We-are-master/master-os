@@ -1,6 +1,7 @@
 "use client";
 
 import { AtendimentoLateral } from "@/app/(dashboard)/inbox/painel-lateral";
+import { INBOX_E_CRM_NO_AR } from "@/lib/modulos-pausados";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/hooks/use-sidebar";
 import { useProfile } from "@/hooks/use-profile";
@@ -512,7 +513,8 @@ export function Header() {
         >
           <ClockCounterClockwise className="h-[15px] w-[15px]" />
         </Link>
-        <AtendimentoLateral />
+        {/* Pausado em 13/12/2026: o painel puxava a caixa inteira a cada 30 s. */}
+        {INBOX_E_CRM_NO_AR ? <AtendimentoLateral /> : null}
         <NotificationsMenu />
         <div className="mx-0.5 hidden h-6 w-px bg-border sm:mx-1 sm:block" />
         <div className="flex items-center gap-2.5 pl-1">

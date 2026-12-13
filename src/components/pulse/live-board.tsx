@@ -11,14 +11,16 @@ import { LiveIndicator, MicroLabel, Pill, SectionCard } from "@/components/fx/pr
 import { jobStatusLabel } from "@/lib/job-status-ui";
 import { extractUkPostcode } from "@/lib/uk-postcode";
 import { cn } from "@/lib/utils";
+import { INBOX_E_CRM_NO_AR } from "@/lib/modulos-pausados";
 import type { LeadUrgency, QuoteStatus } from "@/types/database";
 
 export type LiveBoardMode = "jobs" | "quotes" | "leads";
 
+// Leads sai junto com o CRM pausado (13/12/2026).
 const MODES: { id: LiveBoardMode; label: string }[] = [
   { id: "jobs", label: "Jobs" },
   { id: "quotes", label: "Quotes" },
-  { id: "leads", label: "Leads" },
+  ...(INBOX_E_CRM_NO_AR ? [{ id: "leads" as const, label: "Leads" }] : []),
 ];
 
 type LiveJob = {

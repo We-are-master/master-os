@@ -36,15 +36,8 @@ export const NAVIGATION: NavGroup[] = [
       { label: "Live", href: "/schedule", icon: "calendar", permission: "jobs" },
     ],
   },
-  {
-    label: "Sales",
-    items: [
-      // CRM (06/11/2026): Pipeline e Leads de B2C e B2B em /leads; a tela antiga /crm saiu do menu.
-      { label: "CRM", href: "/leads", icon: "user-circle", permission: "leads" },
-      // Atendimento do WhatsApp de operação (7983), parceiros e equipe (02/11/2026).
-      { label: "Inbox", href: "/inbox", icon: "message-square", permission: "jobs" },
-    ],
-  },
+  // Grupo "Sales" (CRM em /leads e Inbox em /inbox) fora do OS desde 13/12/2026:
+  // ver src/lib/modulos-pausados.ts para religar.
   {
     label: "Operations",
     items: [

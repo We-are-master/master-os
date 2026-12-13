@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { rotaPausada } from "@/lib/modulos-pausados";
 
 /**
  * Middleware runs on EVERY request, so it's the hottest path in the app.
@@ -26,6 +27,17 @@ export async function middleware(request: NextRequest) {
     const res = NextResponse.next({ request });
     addSecurityHeaders(res, pathname);
     return res;
+  }
+
+  // ─── Módulos pausados: CRM e Inbox fora do OS desde 13/12/2026 ───────────
+  // Link antigo ou favorito cai no Overview em vez de abrir a tela.
+  if (rotaPausada(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    const redirect = NextResponse.redirect(url);
+    addSecurityHeaders(redirect, pathname);
+    return redirect;
   }
 
   // ─── Fast path 2: public pages ────────────────────────────────────────────

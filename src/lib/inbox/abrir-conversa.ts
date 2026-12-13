@@ -4,6 +4,8 @@
  * escuta é o AtendimentoLateral; número sem conversa abre um rascunho.
  */
 
+import { INBOX_E_CRM_NO_AR } from "@/lib/modulos-pausados";
+
 export const EVENTO_ABRIR_CONVERSA = "inbox:abrir-conversa";
 
 export type PedidoDeConversa = { numero: string; nome: string; tipo?: "cliente" | "parceiro" | "conta" };
@@ -21,6 +23,11 @@ export function numeroDoWhatsApp(raw: string | null | undefined): string | null 
 export function abrirConversaNoAtendimento(telefone: string | null | undefined, nome: string, tipo?: PedidoDeConversa["tipo"]): boolean {
   const numero = numeroDoWhatsApp(telefone);
   if (!numero) return false;
+  // Inbox pausada (13/12/2026): ninguém escuta o evento, então o número abre o WhatsApp.
+  if (!INBOX_E_CRM_NO_AR) {
+    window.open(`https://wa.me/${numero}`, "_blank", "noopener,noreferrer");
+    return true;
+  }
   window.dispatchEvent(new CustomEvent<PedidoDeConversa>(EVENTO_ABRIR_CONVERSA, { detail: { numero, nome, tipo } }));
   return true;
 }
