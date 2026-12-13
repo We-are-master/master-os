@@ -51,6 +51,7 @@ import {
 import { QuoteBidLinksModal } from "@/components/quotes/quote-bid-links-modal";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CrmLeadChip } from "@/components/leads/crm-lead-chip";
+import { INBOX_E_CRM_NO_AR } from "@/lib/modulos-pausados";
 import { formatCurrency, cn, normalizeCalendarDateToYmd, formatYmdUkDisplay } from "@/lib/utils";
 import { pricingModeLabel } from "@/lib/pricing-mode-labels";
 import { toast } from "sonner";
@@ -5222,8 +5223,8 @@ function QuoteDetailDrawer({
               zendeskSubdomain={process.env.NEXT_PUBLIC_ZENDESK_SUBDOMAIN ?? null}
             />
           ) : null}
-          {/* O card desta quote no CRM (06/11/2026). */}
-          <CrmLeadChip quoteId={quote.id} leadId={quote.lead_id ?? null} />
+          {/* O card desta quote no CRM (06/11/2026); some com o CRM pausado (13/12/2026). */}
+          {INBOX_E_CRM_NO_AR ? <CrmLeadChip quoteId={quote.id} leadId={quote.lead_id ?? null} /> : null}
         </span>
       }
       subtitle={bidPayloadTrimmedString(quote.title as unknown) || undefined}

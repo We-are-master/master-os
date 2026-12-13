@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { Link2Off, MessageCircle } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { INBOX_E_CRM_NO_AR } from "@/lib/modulos-pausados";
 
 type Ligado = { contato: string; perfil: string | null; desde: string };
 
@@ -78,9 +79,15 @@ export function ContatosDoWhatsApp({ tipo, id, nome }: { tipo: "parceiro" | "cli
                   +{l.contato} · linked {new Date(l.desde).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                 </p>
               </div>
-              <Link href={`/inbox?c=${l.contato}`} className="text-xs font-medium text-text-secondary hover:text-text-primary">
-                Open chat
-              </Link>
+              {INBOX_E_CRM_NO_AR ? (
+                <Link href={`/inbox?c=${l.contato}`} className="text-xs font-medium text-text-secondary hover:text-text-primary">
+                  Open chat
+                </Link>
+              ) : (
+                <a href={`https://wa.me/${l.contato}`} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-text-secondary hover:text-text-primary">
+                  Open chat
+                </a>
+              )}
               <Button variant="outline" size="sm" type="button" onClick={() => setADesligar(l)}>
                 <Link2Off className="h-3.5 w-3.5" />
                 Unlink
